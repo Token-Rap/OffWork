@@ -440,8 +440,8 @@
               onchange={(e) => windowPrefs(s.scalePercent, +e.currentTarget.value, true)} />
           </label>
           <label class="check wide">
-            <input type="checkbox" checked={view.autostart.enabled} onchange={(e) => call("set_autostart", { enabled: e.currentTarget.checked }, focused)} />开机自启
-            {#if view.autostart.otherTarget}<small class="muted">（当前指向 {view.autostart.otherTarget}，开启即改为本程序）</small>{/if}
+            <input type="checkbox" disabled={view.autostart.unavailable} checked={view.autostart.enabled} onchange={(e) => call("set_autostart", { enabled: e.currentTarget.checked }, focused)} />开机自启
+            {#if view.autostart.unavailable}<small class="muted">请先将 OffWork 移到 /Applications，再开启开机自启</small>{:else if view.autostart.otherTarget}<small class="muted">（当前指向 {view.autostart.otherTarget}，开启即改为本程序）</small>{/if}
           </label>
         </fieldset>
         <p class="status" class:error={!!error} role={error ? "alert" : "status"}>

@@ -1,6 +1,6 @@
 //! Background check of the latest stable GitHub release and a verified
 //! download (official HTTPS hosts only, manual redirects, size limit, exact
-//! length, SHA-256 from the release's SHA256SUMS).
+//! length, SHA-256 from the release's Ed25519-signed SHA256SUMS).
 //!
 //! Windows keeps the Inno installer: `OffWork-Setup.exe /VERYSILENT` closes
 //! this app through the legacy window and relaunches it. macOS opens the
@@ -137,8 +137,23 @@ fn download(
 ) -> Result<(tempfile::TempDir, PathBuf), String> {
     let agent = agent()?;
     let manifest = read_limited(get(&agent, &info.checksums_url, "*/*")?, 64 * 1024)?;
-    let expected = update::checksum_for(&String::from_utf8_lossy(&manifest), name)
-        .ok_or("新版本缺少校验信息，已取消下载")?;
+    let signature_url = format!("{}.sig", info.checksums_url);
+    let signature = read_limited(get(&agent, &signature_url, "*/*")?, 64)?;
+    crate::update_signature::verify(
+        option_env!("OFFWORK_UPDATE_PUBLIC_KEY").unwrap_or(""),
+        &manifest,
+        &signature,
+    )?;
+    let manifest = std::str::from_utf8(&manifest).map_err(|_| "校验信息格式无效")?;
+    if manifest
+        .lines()
+        .next()
+        .and_then(|line| line.strip_prefix("# "))
+        != Some(info.tag.as_str())
+    {
+        return Err("更新签名的版本不匹配".into());
+    }
+    let expected = update::checksum_for(manifest, name).ok_or("新版本缺少校验信息，已取消下载")?;
     let response = get(&agent, &info.asset_url, "*/*")?;
     let total = response
         .header("content-length")

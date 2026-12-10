@@ -12,6 +12,7 @@ mod tray;
 #[cfg(windows)]
 #[path = "windows_tray.rs"]
 mod tray;
+mod update_signature;
 mod updater;
 mod window;
 

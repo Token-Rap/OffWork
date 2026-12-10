@@ -3,6 +3,11 @@ on:
   pull_request:
     paths: ['rust/**', 'installer/**', 'tests/data/**', '.github/workflows/rust-prototype.yml']
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      update_public_key:
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -22,6 +27,7 @@ jobs:
       run:
         working-directory: rust
     env:
+      OFFWORK_UPDATE_PUBLIC_KEY: ${{ inputs.update_public_key || vars.OFFWORK_UPDATE_PUBLIC_KEY }}
       CARGO_INCREMENTAL: '0'
       APPIMAGE_EXTRACT_AND_RUN: '1'
       INNO_VERSION: '6.7.3'

@@ -9,12 +9,17 @@ use tauri::{App, AppHandle, Emitter, Manager, Wry};
 pub struct TrayMenu(pub CheckMenuItem<Wry>);
 
 pub fn build(app: &App) -> tauri::Result<()> {
+    let login = autostart::state(None);
     let autostart_item = CheckMenuItem::with_id(
         app,
         "autostart",
-        "开机自启",
-        true,
-        autostart::state(None).enabled,
+        if login.unavailable {
+            "开机自启（请先移到 /Applications）"
+        } else {
+            "开机自启"
+        },
+        !login.unavailable,
+        login.enabled,
         None::<&str>,
     )?;
     let menu = MenuBuilder::new(app)
