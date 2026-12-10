@@ -1,6 +1,6 @@
 //! Background check of the latest stable GitHub release and a verified
 //! download (official HTTPS hosts only, manual redirects, size limit, exact
-//! length, SHA-256 from the release's SHA256SUMS).
+//! length, SHA-256 from the release's Ed25519-signed SHA256SUMS).
 //!
 //! Windows keeps the Inno installer: `OffWork-Setup.exe /VERYSILENT` closes
 //! this app through the legacy window and relaunches it. macOS opens the
@@ -136,9 +136,12 @@ fn download(
     progress: impl Fn(i32),
 ) -> Result<(tempfile::TempDir, PathBuf), String> {
     let agent = agent()?;
-    let manifest = read_limited(get(&agent, &info.checksums_url, "*/*")?, 64 * 1024)?;
-    let expected = update::checksum_for(&String::from_utf8_lossy(&manifest), name)
-        .ok_or("新版本缺少校验信息，已取消下载")?;
+    let expected = crate::update_signature::release_checksum(
+        env!("OFFWORK_EMBEDDED_UPDATE_KEY"),
+        info,
+        name,
+        |url, limit| read_limited(get(&agent, url, "*/*")?, limit),
+    )?;
     let response = get(&agent, &info.asset_url, "*/*")?;
     let total = response
         .header("content-length")

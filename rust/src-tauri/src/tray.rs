@@ -1,20 +1,29 @@
 //! Tray / menu bar: show, hide, start at login (shared with the settings
 //! switch, always read back from the system) and quit.
 
-use crate::{autostart, commands, window};
+use crate::{autostart, commands, model::Autostart, window};
 use tauri::menu::{CheckMenuItem, MenuBuilder, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{App, AppHandle, Emitter, Manager, Wry};
 
 pub struct TrayMenu(pub CheckMenuItem<Wry>);
 
+fn login_label(login: &Autostart) -> &str {
+    if login.can_remove {
+        "移除已有的开机自启项"
+    } else {
+        login.location_hint.unwrap_or("开机自启")
+    }
+}
+
 pub fn build(app: &App) -> tauri::Result<()> {
+    let login = autostart::state(None);
     let autostart_item = CheckMenuItem::with_id(
         app,
         "autostart",
-        "开机自启",
-        true,
-        autostart::state(None).enabled,
+        login_label(&login),
+        login.location_hint.is_none() || login.can_remove,
+        login.enabled,
         None::<&str>,
     )?;
     let menu = MenuBuilder::new(app)
@@ -61,9 +70,9 @@ pub fn build(app: &App) -> tauri::Result<()> {
                 window::hide(app);
             }
             "autostart" => {
-                let current = autostart::state(None).enabled;
-                let state = autostart::set(!current);
-                sync(app, state.enabled);
+                let current = autostart::state(None);
+                let state = autostart::set(current.location_hint.is_none() && !current.enabled);
+                sync(app, &state);
                 let _ = app.emit_to(
                     "main",
                     "settings",
@@ -90,9 +99,13 @@ pub fn build(app: &App) -> tauri::Result<()> {
 }
 
 /// Keeps the menu check mark on the real login-item state.
-pub fn sync(app: &AppHandle, enabled: bool) {
+pub fn sync(app: &AppHandle, login: &Autostart) {
     if let Some(menu) = app.try_state::<TrayMenu>() {
-        let _ = menu.0.set_checked(enabled);
+        let _ = menu.0.set_text(login_label(login));
+        let _ = menu
+            .0
+            .set_enabled(login.location_hint.is_none() || login.can_remove);
+        let _ = menu.0.set_checked(login.enabled);
     }
 }
 

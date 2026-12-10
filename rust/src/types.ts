@@ -34,7 +34,7 @@ export interface View {
   pinSupported: boolean;
   pinned: boolean;
   tray: boolean;
-  autostart: { enabled: boolean; otherTarget: string | null; error: string | null };
+  autostart: { locationHint: string | null; canRemove: boolean; enabled: boolean; otherTarget: string | null; error: string | null };
   version: string;
   update: UpdateView;
 }

@@ -104,6 +104,8 @@ impl Model {
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Autostart {
+    pub location_hint: Option<&'static str>,
+    pub can_remove: bool,
     pub enabled: bool,
     /// Another OffWork copy the entry points at (installed vs portable).
     pub other_target: Option<String>,

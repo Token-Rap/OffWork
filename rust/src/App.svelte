@@ -440,9 +440,12 @@
               onchange={(e) => windowPrefs(s.scalePercent, +e.currentTarget.value, true)} />
           </label>
           <label class="check wide">
-            <input type="checkbox" checked={view.autostart.enabled} onchange={(e) => call("set_autostart", { enabled: e.currentTarget.checked }, focused)} />开机自启
-            {#if view.autostart.otherTarget}<small class="muted">（当前指向 {view.autostart.otherTarget}，开启即改为本程序）</small>{/if}
+            <input type="checkbox" disabled={!!view.autostart.locationHint} checked={view.autostart.enabled} onchange={(e) => call("set_autostart", { enabled: e.currentTarget.checked }, focused)} />开机自启
+            {#if view.autostart.locationHint}<small class="muted">{view.autostart.locationHint}</small>{:else if view.autostart.otherTarget}<small class="muted">（当前指向 {view.autostart.otherTarget}，开启即改为本程序）</small>{/if}
           </label>
+          {#if view.autostart.canRemove}
+            <button type="button" onclick={() => call("set_autostart", { enabled: false }, focused)}>移除已有的开机自启项</button>
+          {/if}
         </fieldset>
         <p class="status" class:error={!!error} role={error ? "alert" : "status"}>
           {error || view.notice || `v${view.version} · 设置保存在本机`}

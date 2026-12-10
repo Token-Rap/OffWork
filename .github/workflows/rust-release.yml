@@ -1,0 +1,79 @@
+name: Signed Rust release
+on:
+  push:
+    tags:
+      - 'v[0-9]*'
+      - '!v0.[0-4].*'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    outputs:
+      public_key: ${{ steps.config.outputs.public_key }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require the tagged commit to be on main
+        run: git merge-base --is-ancestor "${GITHUB_SHA}^{commit}" refs/remotes/origin/main
+      - id: config
+        env:
+          PUBLIC_KEY: ${{ vars.OFFWORK_UPDATE_PUBLIC_KEY }}
+        run: |
+          [[ "$PUBLIC_KEY" =~ ^[0-9a-f]{64}$ ]]
+          python3 - <<'PY'
+          import json, os, pathlib, tomllib
+          root = pathlib.Path("rust/src-tauri")
+          version = tomllib.loads((root / "Cargo.toml").read_text())["package"]["version"]
+          assert json.loads((root / "tauri.conf.json").read_text())["version"] == version
+          assert os.environ["GITHUB_REF_NAME"] == f"v{version}"
+          PY
+          echo "public_key=$PUBLIC_KEY" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: validate
+    uses: ./.github/workflows/rust-prototype.yml
+    with:
+      update_public_key: ${{ needs.validate.outputs.public_key }}
+
+  publish:
+    environment: release
+    needs: [validate, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: OffWork-preview-*
+          path: builds
+      - name: Stage the release and bind its checksums to the tag
+        run: |
+          mkdir release
+          cd release
+          cp ../builds/OffWork-preview-Windows-X64/{OffWork.exe,OffWork-Setup.exe} .
+          cp ../builds/OffWork-preview-macOS-ARM64/OffWork-macOS-arm64.dmg .
+          cp ../builds/OffWork-preview-Linux-X64/{OffWork-linux-amd64.deb,OffWork-linux-x86_64.AppImage} .
+          { echo "# $GITHUB_REF_NAME"; sha256sum OffWork*; } > SHA256SUMS
+      - name: Sign and check against the public key embedded by the build
+        env:
+          SIGNING_KEY: ${{ secrets.OFFWORK_UPDATE_SIGNING_KEY }}
+          PUBLIC_KEY: ${{ needs.validate.outputs.public_key }}
+        working-directory: release
+        run: |
+          openssl pkeyutl -sign -rawin -inkey <(printf '%s\n' "$SIGNING_KEY") -in SHA256SUMS -out SHA256SUMS.sig
+          # RFC 8410 SubjectPublicKeyInfo prefix for a 32-byte Ed25519 key.
+          printf '302a300506032b6570032100%s' "$PUBLIC_KEY" | xxd -r -p > "$RUNNER_TEMP/public.der"
+          openssl pkeyutl -verify -rawin -pubin -keyform DER -inkey "$RUNNER_TEMP/public.der" -in SHA256SUMS -sigfile SHA256SUMS.sig
+      - name: Upload all assets before making the release visible
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          options=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then options+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes "${options[@]}" release/*
+          gh release edit "$GITHUB_REF_NAME" --draft=false
