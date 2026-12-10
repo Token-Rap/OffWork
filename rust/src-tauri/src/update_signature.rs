@@ -69,6 +69,14 @@ mod tests {
     }
 
     #[test]
+    fn rejects_noncanonical_public_key_encoding() {
+        assert_eq!(
+            crate::update_key::parse(&"ff".repeat(32)).unwrap_err(),
+            "noncanonical Ed25519 point"
+        );
+    }
+
+    #[test]
     fn missing_signature_stops_download() {
         let release = ReleaseInfo {
             tag: TAG.into(),
