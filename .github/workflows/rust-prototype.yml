@@ -27,7 +27,9 @@ jobs:
       run:
         working-directory: rust
     env:
-      OFFWORK_UPDATE_PUBLIC_KEY: ${{ inputs.update_public_key || vars.OFFWORK_UPDATE_PUBLIC_KEY }}
+      # Public RFC 8032 vector for PR smoke tests only. build.rs disables
+      # updates for this vector and rejects it in manual and tag builds.
+      OFFWORK_UPDATE_PUBLIC_KEY: ${{ inputs.update_public_key || vars.OFFWORK_UPDATE_PUBLIC_KEY || (github.event_name == 'pull_request' && '3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c') || '' }}
       CARGO_INCREMENTAL: '0'
       APPIMAGE_EXTRACT_AND_RUN: '1'
       INNO_VERSION: '6.7.3'
@@ -133,4 +135,6 @@ jobs:
         if: always()
         with:
           name: OffWork-preview-${{ runner.os }}-${{ runner.arch }}
-          path: rust/artifacts
+          path: |
+            rust/artifacts
+            ${{ github.event_name == 'pull_request' && !vars.OFFWORK_UPDATE_PUBLIC_KEY && '!rust/artifacts/OffWork*' || '' }}

@@ -20,13 +20,13 @@ pub fn host_available() -> bool {
     true
 }
 
-pub fn sync(_: &AppHandle, enabled: bool) {
-    unsafe { offwork_tray_checked(enabled.into()) };
+pub fn sync(_: &AppHandle, state: &crate::model::Autostart) {
+    unsafe { offwork_tray_checked(state.enabled.into()) };
 }
 
 pub fn toggle_autostart(app: &AppHandle) {
     let state = autostart::set(!autostart::state(None).enabled);
-    sync(app, state.enabled);
+    sync(app, &state);
     let _ = app.emit_to(
         "main",
         "settings",

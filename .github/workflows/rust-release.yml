@@ -15,6 +15,10 @@ jobs:
       public_key: ${{ steps.config.outputs.public_key }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require the tagged commit to be on main
+        run: git merge-base --is-ancestor "${GITHUB_SHA}^{commit}" refs/remotes/origin/main
       - id: config
         env:
           PUBLIC_KEY: ${{ vars.OFFWORK_UPDATE_PUBLIC_KEY }}
@@ -36,6 +40,7 @@ jobs:
       update_public_key: ${{ needs.validate.outputs.public_key }}
 
   publish:
+    environment: release
     needs: [validate, build]
     runs-on: ubuntu-24.04
     permissions:

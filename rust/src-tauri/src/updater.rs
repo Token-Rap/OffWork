@@ -136,24 +136,12 @@ fn download(
     progress: impl Fn(i32),
 ) -> Result<(tempfile::TempDir, PathBuf), String> {
     let agent = agent()?;
-    let manifest = read_limited(get(&agent, &info.checksums_url, "*/*")?, 64 * 1024)?;
-    let signature_url = format!("{}.sig", info.checksums_url);
-    let signature = read_limited(get(&agent, &signature_url, "*/*")?, 64)?;
-    crate::update_signature::verify(
-        option_env!("OFFWORK_UPDATE_PUBLIC_KEY").unwrap_or(""),
-        &manifest,
-        &signature,
+    let expected = crate::update_signature::release_checksum(
+        env!("OFFWORK_EMBEDDED_UPDATE_KEY"),
+        info,
+        name,
+        |url, limit| read_limited(get(&agent, url, "*/*")?, limit),
     )?;
-    let manifest = std::str::from_utf8(&manifest).map_err(|_| "校验信息格式无效")?;
-    if manifest
-        .lines()
-        .next()
-        .and_then(|line| line.strip_prefix("# "))
-        != Some(info.tag.as_str())
-    {
-        return Err("更新签名的版本不匹配".into());
-    }
-    let expected = update::checksum_for(manifest, name).ok_or("新版本缺少校验信息，已取消下载")?;
     let response = get(&agent, &info.asset_url, "*/*")?;
     let total = response
         .header("content-length")

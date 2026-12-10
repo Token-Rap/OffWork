@@ -237,7 +237,7 @@ pub fn set_pinned(app: AppHandle, window: WebviewWindow, pinned: bool) -> View {
 #[tauri::command]
 pub fn set_autostart(app: AppHandle, enabled: bool) -> View {
     let state = autostart::set(enabled);
-    tray::sync(&app, state.enabled);
+    tray::sync(&app, &state);
     view_with(&app, state.error.clone(), Some(state))
 }
 
